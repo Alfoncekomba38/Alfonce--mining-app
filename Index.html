@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Alfonce Mining App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- ✅ APP ICON -->
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+
+  <!-- ✅ PI SDK -->
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(180deg, #020617, #0f172a);
+      color: white;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #c084fc;
+    }
+
+    .card {
+      background: #020617;
+      padding: 20px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: white;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      margin-top: 10px;
+      font-size: 15px;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      opacity: 0.5;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>⛏️ Alfonce Mining</h1>
+<p id="user" style="text-align:center;">Loading...</p>
+
+<div class="card">
+  <h3>💰 Balance</h3>
+  <p id="balance">0.00 AFTC</p>
+</div>
+
+<div class="card">
+  <h3>⛏️ Daily Mining</h3>
+  <p>Reward: <b>0.5 AFTC</b> / 24h</p>
+  <button id="mineBtn" onclick="mine()">MINE</button>
+  <p class="status" id="mineStatus"></p>
+</div>
+
+<div class="card">
+  <h3>🔄 Withdraw → Pi</h3>
+  <p>Rate: <b>10 AFTC = 1 Pi</b></p>
+  <input type="number" id="amount" placeholder="Enter AFTC amount">
+  <button onclick="withdraw()">Withdraw</button>
+  <p class="status" id="withdrawStatus"></p>
+</div>
+
+<div class="footer">
+  © 2026 Alfonce App · Pi Browser
+</div><script>
+/* =====================
+   PI INITIALIZATION
+===================== */
+Pi.init({ version: "2.0" });
+
+let username = "";
+const REWARD = 0.5;
+const DAY = 24 * 60 * 60 * 1000;
+const RATE = 10;
+
+/* =====================
+   STORAGE
+===================== */
+function getData() {
+  return JSON.parse(localStorage.getItem(username)) || {
+    balance: 0,
+    lastMine: 0
+  };
+}
+
+function saveData(data) {
+  localStorage.setItem(username, JSON.stringify(data));
+}
+
+/* =====================
+   LOGIN
+===================== */
+async function login() {
+  try {
+    const auth = await Pi.authenticate(
+      ["username"],
+      () => {}
+    );
+
+    username = auth.user.username;
+    document.getElementById("user").innerText =
+      "👤 " + username;
+
+    updateUI();
+    updateMineButton();
+  } catch (e) {
+    document.getElementById("user").innerText =
+      "❌ Pi Login Failed";
+  }
+}
+
+/* =====================
+   UI
+===================== */
+function updateUI() {
+  const data = getData();
+  document.getElementById("balance").innerText =
+    data.balance.toFixed(2) + " AFTC";
+}
+
+function updateMineButton() {
+  const data = getData();
+  const now = Date.now();
+  const btn = document.getElementById("mineBtn");
+
+  btn.disabled = now - data.lastMine < DAY;
+}
+
+/* =====================
+   MINING
+===================== */
+function mine() {
+  const data = getData();
+  const now = Date.now();
+
+  if (now - data.lastMine < DAY) {
+    document.getElementById("mineStatus").innerText =
+      "⏳ Subiri masaa 24 kabla ya kumine tena";
+    return;
+  }
+
+  data.balance += REWARD;
+  data.lastMine = now;
+  saveData(data);
+
+  updateUI();
+  updateMineButton();
+
+  document.getElementById("mineStatus").innerText =
+    "✅ Umepata 0.5 AFTC";
+}
+
+/* =====================
+   WITHDRAW (MOJA TU)
+===================== */
+function withdraw() {
+  const amount = parseFloat(
+    document.getElementById("amount").value
+  );
+
+  if (!amount || amount <= 0) {
+    document.getElementById("withdrawStatus").innerText =
+      "❌ Ingiza kiasi sahihi cha AFTC";
+    return;
+  }
+
+  const data = getData();
+
+  if (amount > data.balance) {
+    document.getElementById("withdrawStatus").innerText =
+      "❌ Balance haitoshi";
+    return;
+  }
+
+  if (amount < RATE) {
+    document.getElementById("withdrawStatus").innerText =
+      "❌ Kima cha chini ni 10 AFTC";
+    return;
+  }
+
+  const piAmount = (amount / RATE).toFixed(2);
+
+  data.balance -= amount;
+  saveData(data);
+  updateUI();
+
+  document.getElementById("withdrawStatus").innerText =
+    "✅ Withdraw successful: " + piAmount + " Pi (demo)";
+}
+
+/* =====================
+   START APP
+===================== */
+login();
+</script></body>
+</html>
